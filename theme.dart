@@ -1,6 +1,10 @@
+// O que é: Paleta de cores, tema Material 3 escuro (LcdTheme) e funções auxiliares de apresentação em português.
+// Para a defesa: Centraliza a identidade visual dourado/azul-marinho do LAB CD e traduz códigos técnicos de estado, papéis e permissões para texto legível na UI.
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+/// Paleta oficial de cores da marca (dourado, azul-marinho escuro e cores semânticas de estado).
 class LcdColors {
   static const gold = Color(0xFFE4C524);
   static const goldSoft = Color(0xFFEFD447);
@@ -40,12 +44,12 @@ class LcdColors {
   static const progress = Color(0xFFF0B429);
 }
 
+/// Construtor do tema Material 3 da aplicação com tipografia Playfair Display + Inter.
 class LcdTheme {
+  /// Devolve o ThemeData escuro configurado para botões, cartões, campos de texto e navegação.
   static ThemeData dark() {
-    final inter = GoogleFonts.interTextTheme(ThemeData.dark().textTheme).apply(
-      bodyColor: LcdColors.cream,
-      displayColor: LcdColors.cream,
-    );
+    final inter = GoogleFonts.interTextTheme(ThemeData.dark().textTheme)
+        .apply(bodyColor: LcdColors.cream, displayColor: LcdColors.cream);
 
     return ThemeData(
       useMaterial3: true,
@@ -125,7 +129,10 @@ class LcdTheme {
         indicatorColor: LcdColors.gold.withValues(alpha: 0.2),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
-          return IconThemeData(color: selected ? LcdColors.gold : LcdColors.muted, size: 22);
+          return IconThemeData(
+            color: selected ? LcdColors.gold : LcdColors.muted,
+            size: 22,
+          );
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
@@ -207,7 +214,9 @@ class LcdTheme {
           minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -217,7 +226,9 @@ class LcdTheme {
           side: const BorderSide(color: LcdColors.navyBorder),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -231,6 +242,7 @@ class LcdTheme {
   }
 }
 
+/// Devolve a cor semântica associada a cada estado de pedido, trabalho ou solicitação.
 Color statusColor(String estado) {
   return switch (estado) {
     'em_avaliacao' || 'pendente' => LcdColors.gold,
@@ -245,6 +257,7 @@ Color statusColor(String estado) {
   };
 }
 
+/// Traduz o código interno de estado para português, simplificando a visão quando `isClinica` é verdadeiro.
 String estadoNome(String estado, {bool isClinica = false}) {
   if (isClinica) {
     return switch (estado) {
@@ -272,6 +285,7 @@ String estadoNome(String estado, {bool isClinica = false}) {
   };
 }
 
+/// Converte o identificador de papel (`clinica`, `admin`, `tecnico`) no rótulo apresentado ao utilizador.
 String papelNome(String papel) {
   return switch (papel) {
     'clinica' => 'Clínica parceira',
@@ -281,6 +295,7 @@ String papelNome(String papel) {
   };
 }
 
+/// Traduz o código de permissão operacional para a respetiva área do backoffice.
 String permissaoNome(String permissao) {
   return switch (permissao) {
     'trabalhos' => 'Trabalhos e bancada',
@@ -292,6 +307,7 @@ String permissaoNome(String permissao) {
   };
 }
 
+/// Converte o tipo de solicitação (`conserto`, `reabertura`, `cancelamento`) em texto legível.
 String solicitacaoTipoNome(String tipo) {
   return switch (tipo) {
     'conserto' => 'Conserto',
@@ -301,18 +317,27 @@ String solicitacaoTipoNome(String tipo) {
   };
 }
 
+/// Garante o prefixo `Dr(a).` no nome do médico caso ainda não traga título.
 String formatDoctorName(String nome) {
   final clean = nome.trim();
   if (clean.isEmpty) return 'Médico não indicado';
-  if (RegExp(r'^(Dr\.|Dra\.|Dr\(a\)\.)\s', caseSensitive: false).hasMatch(clean)) {
+  if (RegExp(
+    r'^(Dr\.|Dra\.|Dr\(a\)\.)\s',
+    caseSensitive: false,
+  ).hasMatch(clean)) {
     return clean;
   }
   return 'Dr(a). $clean';
 }
 
+/// Normaliza a apresentação da cédula profissional para o formato `OMD <número>`.
 String formatOmd(String numero) {
-  final clean = numero.replaceFirst(RegExp(r'^OMD\s*', caseSensitive: false), '').trim();
+  final clean = numero
+      .replaceFirst(RegExp(r'^OMD\s*', caseSensitive: false), '')
+      .trim();
   return clean.isEmpty ? 'OMD —' : 'OMD $clean';
 }
 
-String pluralPt(int count, String singular, String plural) => '$count ${count == 1 ? singular : plural}';
+/// Formata contagens em português escolhendo entre singular e plural.
+String pluralPt(int count, String singular, String plural) =>
+    '$count ${count == 1 ? singular : plural}';
