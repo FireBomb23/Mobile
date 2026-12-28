@@ -46,7 +46,7 @@ class _EcraCameraState extends State<EcraCamera> {
         source: ImageSource.camera,
         imageQuality: 85,
       );
-      if (foto == null) return;
+      if (foto == null || !mounted) return;
       setState(() => _fotoCapturada = foto);
     } catch (e) {
       if (!mounted) return;
@@ -75,6 +75,7 @@ class _EcraCameraState extends State<EcraCamera> {
         caminhoLocal: local.path,
       );
 
+      if (!mounted) return;
       setState(() => _fotoCapturada = null);
       await _atualizarPendentes();
 
@@ -99,6 +100,9 @@ class _EcraCameraState extends State<EcraCamera> {
             FutureBuilder<List<Map<String, dynamic>>>(
               future: _futureTrabalhos,
               builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Text('Erro: ${snapshot.error}');
+                }
                 final trabalhos = snapshot.data ?? const [];
                 return DropdownButtonFormField<int>(
                   initialValue: _trabalhoSelecionadoId,
@@ -154,6 +158,12 @@ class _EcraCameraState extends State<EcraCamera> {
             FutureBuilder<List<Map<String, dynamic>>>(
               future: _futurePendentes,
               builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Text('Erro: ${snapshot.error}');
+                }
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Center(child: CircularProgressIndicator());
+                }
                 final itens = snapshot.data ?? const [];
                 if (itens.isEmpty) {
                   return const Text('Sem fotos pendentes.', style: TextStyle(color: LcdColors.muted));

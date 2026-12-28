@@ -20,19 +20,24 @@ class EcraFicheiros extends StatefulWidget {
 
 class _EcraFicheirosState extends State<EcraFicheiros> {
   late Future<List<Map<String, dynamic>>> _futureFicheiros;
+  late Future<List<Map<String, dynamic>>> _futureTrabalhos;
+  int? _trabalhoSelecionadoId;
   bool _aProcessar = false;
 
   @override
   void initState() {
     super.initState();
     _futureFicheiros = Basededados().obterFicheiros();
+    _futureTrabalhos = Basededados().obterTrabalhosMap();
   }
 
   Future<void> _recarregarLocal() async {
     final lista = await Basededados().obterFicheiros();
+    final trabalhos = await Basededados().obterTrabalhosMap();
     if (!mounted) return;
     setState(() {
       _futureFicheiros = Future.value(lista);
+      _futureTrabalhos = Future.value(trabalhos);
     });
   }
 
@@ -68,6 +73,8 @@ class _EcraFicheirosState extends State<EcraFicheiros> {
       return;
     }
 
+    final trabalhoId = _trabalhoSelecionadoId ?? trabalhos.first['id'] as int;
+
     final escolhido = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['stl'],
@@ -82,9 +89,15 @@ class _EcraFicheirosState extends State<EcraFicheiros> {
         '${Servidor().url}/ficheiros/',
         ativo['token'] as String,
         File(escolhido.files.single.path!),
-        trabalhoId: trabalhos.first['id'] as int,
+        trabalhoId: trabalhoId,
         tipo: 'stl',
       );
+      if (ok) {
+        try {
+          await Basededados().sincronizarComServidor();
+        } catch (_) {}
+        await _recarregarLocal();
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -108,42 +121,77 @@ class _EcraFicheirosState extends State<EcraFicheiros> {
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: _recarregarLocal,
-        child: FutureBuilder<List<Map<String, dynamic>>>(
-          future: _futureFicheiros,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            final itens = snapshot.data ?? const [];
-            if (itens.isEmpty) {
-              return ListView(
-                children: const [
-                  SizedBox(height: 80),
-                  Center(child: Text('Sem ficheiros STL sincronizados.')),
-                ],
-              );
-            }
-            return ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: itens.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (context, i) {
-                final f = itens[i];
-                return ListTile(
-                  leading: const Icon(Icons.view_in_ar, color: LcdColors.gold),
-                  title: Text('${f['nome']}'),
-                  subtitle: Text('Trabalho #${f['trabalho_id']} · ${f['formato']}'),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.download),
-                    onPressed: _aProcessar ? null : () => _descarregar(f),
-                  ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: FutureBuilder<List<Map<String, dynamic>>>(
+              future: _futureTrabalhos,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Text('Erro: ${snapshot.error}');
+                }
+                final trabalhos = snapshot.data ?? const [];
+                if (trabalhos.isEmpty) return const SizedBox.shrink();
+                return DropdownButtonFormField<int>(
+                  initialValue: _trabalhoSelecionadoId,
+                  decoration: const InputDecoration(labelText: 'Trabalho para upload STL'),
+                  items: trabalhos
+                      .map(
+                        (t) => DropdownMenuItem<int>(
+                          value: t['id'] as int,
+                          child: Text('#${t['id']} — ${t['referencia']}'),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) => setState(() => _trabalhoSelecionadoId = v),
                 );
               },
-            );
-          },
-        ),
+            ),
+          ),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _recarregarLocal,
+              child: FutureBuilder<List<Map<String, dynamic>>>(
+                future: _futureFicheiros,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Center(child: Text('Erro: ${snapshot.error}'));
+                  }
+                  if (snapshot.connectionState != ConnectionState.done) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  final itens = snapshot.data ?? const [];
+                  if (itens.isEmpty) {
+                    return ListView(
+                      children: const [
+                        SizedBox(height: 80),
+                        Center(child: Text('Sem ficheiros STL sincronizados.')),
+                      ],
+                    );
+                  }
+                  return ListView.separated(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: itens.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (context, i) {
+                      final f = itens[i];
+                      return ListTile(
+                        leading: const Icon(Icons.view_in_ar, color: LcdColors.gold),
+                        title: Text('${f['nome']}'),
+                        subtitle: Text('Trabalho #${f['trabalho_id']} · ${f['formato']}'),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.download),
+                          onPressed: _aProcessar ? null : () => _descarregar(f),
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
