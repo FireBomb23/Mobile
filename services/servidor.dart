@@ -112,22 +112,158 @@ class Servidor {
     required String descricao,
     required List<int> dentes,
     String notas = '',
+    int? idMedico,
+    String? sexo,
+    int? idade,
+    int? idTipoTrabalho,
+    String natureza = 'digital',
+    String? materialFisicoEnviado,
+    int? idCor,
+    String? dataProximaConsulta,
+    String? material,
   }) async {
     try {
+      final corpo = <String, dynamic>{
+        'paciente': paciente,
+        'descricao': descricao,
+        'dentes': dentes,
+        'notas': notas,
+        'natureza': natureza,
+      };
+      if (idMedico != null) corpo['id_medico'] = idMedico;
+      if (sexo != null && sexo.isNotEmpty) corpo['sexo'] = sexo;
+      if (idade != null) corpo['idade'] = idade;
+      if (idTipoTrabalho != null) corpo['id_tipo_trabalho'] = idTipoTrabalho;
+      if (materialFisicoEnviado != null && materialFisicoEnviado.isNotEmpty) {
+        corpo['material_fisico_enviado'] = materialFisicoEnviado;
+      }
+      if (idCor != null) corpo['id_cor'] = idCor;
+      if (dataProximaConsulta != null && dataProximaConsulta.isNotEmpty) {
+        corpo['data_proxima_consulta'] = dataProximaConsulta;
+      }
+      if (material != null && material.isNotEmpty) corpo['material'] = material;
+
       final resultado = await _client.post(
         Uri.parse('$url/pedidos-trabalho/'),
         headers: {
           'Authorization': 'Token $token',
           'Content-Type': 'application/json',
         },
-        body: jsonEncode({
-          'paciente': paciente,
-          'descricao': descricao,
-          'dentes': dentes,
-          'notas': notas,
-        }),
+        body: jsonEncode(corpo),
       );
       return resultado.statusCode == 201 || resultado.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Aceitar trabalho definindo data limite obrigatória (`POST /api/trabalhos/<id>/accept/`).
+  Future<String?> aceitarTrabalho(
+    String token,
+    int trabalhoId,
+    String dataLimite,
+  ) async {
+    final res = await _client.post(
+      Uri.parse('$url/trabalhos/$trabalhoId/accept/'),
+      headers: {
+        'Authorization': 'Token $token',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'data_limite': dataLimite}),
+    );
+    if (res.statusCode == 200) return null;
+    try {
+      final m = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      return (m['detail'] ?? 'Erro ao aceitar trabalho.').toString();
+    } catch (_) {
+      return 'Erro HTTP ${res.statusCode}';
+    }
+  }
+
+  /// Assumir trabalho e iniciar etapa (`POST /api/trabalhos/<id>/assume/`).
+  Future<String?> assumirEtapa(
+    String token,
+    int trabalhoId,
+    int etapaId,
+  ) async {
+    final res = await _client.post(
+      Uri.parse('$url/trabalhos/$trabalhoId/assume/'),
+      headers: {
+        'Authorization': 'Token $token',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'id_etapa': etapaId}),
+    );
+    if (res.statusCode == 200) return null;
+    try {
+      final m = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      return (m['detail'] ?? 'Erro ao assumir etapa.').toString();
+    } catch (_) {
+      return 'Erro HTTP ${res.statusCode}';
+    }
+  }
+
+  /// Finalizar etapa com decisão obrigatória (`POST /api/trabalhos/<id>/finish_stage/`).
+  Future<String?> finalizarEtapaTransicao(
+    String token,
+    int trabalhoId, {
+    required int etapaId,
+    required String acao,
+    int? proximoColaboradorId,
+    int? proximaEtapaId,
+    String? motivo,
+  }) async {
+    final corpo = <String, dynamic>{
+      'id_etapa': etapaId,
+      'acao': acao,
+    };
+    if (proximoColaboradorId != null) {
+      corpo['proximo_colaborador_id'] = proximoColaboradorId;
+    }
+    if (proximaEtapaId != null) {
+      corpo['proxima_etapa_id'] = proximaEtapaId;
+    }
+    if (motivo != null && motivo.isNotEmpty) {
+      corpo['motivo'] = motivo;
+    }
+    final res = await _client.post(
+      Uri.parse('$url/trabalhos/$trabalhoId/finish_stage/'),
+      headers: {
+        'Authorization': 'Token $token',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode(corpo),
+    );
+    if (res.statusCode == 200) return null;
+    try {
+      final m = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      return (m['detail'] ?? 'Erro ao finalizar etapa.').toString();
+    } catch (_) {
+      return 'Erro HTTP ${res.statusCode}';
+    }
+  }
+
+  /// Registar nota num trabalho (`POST /api/notas/`).
+  Future<bool> criarNota(
+    String token,
+    int trabalhoId,
+    String conteudo, {
+    bool visivelCliente = false,
+  }) async {
+    try {
+      final res = await _client.post(
+        Uri.parse('$url/notas/'),
+        headers: {
+          'Authorization': 'Token $token',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({
+          'id_trabalho': trabalhoId,
+          'conteudo': conteudo,
+          'visivel_cliente': visivelCliente,
+        }),
+      );
+      return res.statusCode == 201 || res.statusCode == 200;
     } catch (_) {
       return false;
     }

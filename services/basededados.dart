@@ -29,81 +29,159 @@ class Basededados {
     final caminho = join(await getDatabasesPath(), 'labcd_local.db');
     return openDatabase(
       caminho,
-      version: 1,
-      onCreate: (db, version) async {
-        await db.execute('''
-          CREATE TABLE utilizadores (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            login TEXT NOT NULL UNIQUE,
-            password_hash TEXT NOT NULL,
-            token TEXT NOT NULL,
-            nome TEXT,
-            perfil TEXT,
-            cliente_id INTEGER,
-            ultima_sincronizacao TEXT,
-            sessao_ativa INTEGER NOT NULL DEFAULT 0
-          )
-        ''');
-
-        await db.execute('''
-          CREATE TABLE trabalhos (
-            id INTEGER PRIMARY KEY,
-            referencia TEXT,
-            descricao TEXT,
-            tipo_trabalho TEXT,
-            estado TEXT,
-            paciente TEXT,
-            clinica_nome TEXT,
-            percentagem INTEGER DEFAULT 0,
-            data_entrega TEXT
-          )
-        ''');
-
-        await db.execute('''
-          CREATE TABLE etapas (
-            id INTEGER PRIMARY KEY,
-            trabalho_id INTEGER NOT NULL,
-            nome TEXT NOT NULL,
-            ordem INTEGER DEFAULT 1,
-            estado TEXT NOT NULL,
-            trabalho_descricao TEXT,
-            pendente_envio INTEGER NOT NULL DEFAULT 0
-          )
-        ''');
-
-        await db.execute('''
-          CREATE TABLE ficheiros (
-            id INTEGER PRIMARY KEY,
-            trabalho_id INTEGER NOT NULL,
-            nome TEXT NOT NULL,
-            formato TEXT,
-            tipo TEXT,
-            url TEXT NOT NULL
-          )
-        ''');
-
-        await db.execute('''
-          CREATE TABLE clientes (
-            id INTEGER PRIMARY KEY,
-            nome TEXT NOT NULL,
-            nif TEXT,
-            email TEXT,
-            telefone TEXT
-          )
-        ''');
-
-        await db.execute('''
-          CREATE TABLE fotos_pendentes (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            trabalho_id INTEGER NOT NULL,
-            caminho_local TEXT NOT NULL,
-            tipo TEXT NOT NULL,
-            visibilidade TEXT NOT NULL,
-            criado_em TEXT NOT NULL
-          )
-        ''');
-      },
+      version: 2,
+      onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
+  }
+
+  Future<void> _onCreate(Database db, int version) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS utilizadores (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        login TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        token TEXT NOT NULL,
+        nome TEXT,
+        perfil TEXT,
+        cliente_id INTEGER,
+        ultima_sincronizacao TEXT,
+        sessao_ativa INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS trabalhos (
+        id INTEGER PRIMARY KEY,
+        referencia TEXT,
+        descricao TEXT,
+        tipo_trabalho TEXT,
+        estado TEXT,
+        paciente TEXT,
+        clinica_nome TEXT,
+        medico_nome TEXT,
+        cor TEXT,
+        material TEXT,
+        natureza TEXT DEFAULT 'digital',
+        material_fisico TEXT,
+        data_proxima_consulta TEXT,
+        data_limite TEXT,
+        aceite INTEGER DEFAULT 0,
+        motivo_standby TEXT,
+        dentes TEXT,
+        percentagem INTEGER DEFAULT 0,
+        data_entrega TEXT
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS etapas (
+        id INTEGER PRIMARY KEY,
+        trabalho_id INTEGER NOT NULL,
+        nome TEXT NOT NULL,
+        ordem INTEGER DEFAULT 1,
+        estado TEXT NOT NULL,
+        trabalho_descricao TEXT,
+        colaborador_username TEXT,
+        data_inicio TEXT,
+        data_fim TEXT,
+        pendente_envio INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS ficheiros (
+        id INTEGER PRIMARY KEY,
+        trabalho_id INTEGER NOT NULL,
+        nome TEXT NOT NULL,
+        formato TEXT,
+        tipo TEXT,
+        url TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS clientes (
+        id INTEGER PRIMARY KEY,
+        nome TEXT NOT NULL,
+        nif TEXT,
+        email TEXT,
+        telefone TEXT
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS notas (
+        id INTEGER PRIMARY KEY,
+        trabalho_id INTEGER NOT NULL,
+        autor_username TEXT,
+        conteudo TEXT NOT NULL,
+        visivel_cliente INTEGER NOT NULL DEFAULT 0,
+        data_criacao TEXT
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS notificacoes (
+        id INTEGER PRIMARY KEY,
+        trabalho_id INTEGER,
+        mensagem TEXT NOT NULL,
+        lida INTEGER NOT NULL DEFAULT 0,
+        data_criacao TEXT
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS tipos_trabalho (
+        id INTEGER PRIMARY KEY,
+        designacao TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS cores (
+        id INTEGER PRIMARY KEY,
+        codigo TEXT NOT NULL,
+        designacao TEXT
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS medicos (
+        id INTEGER PRIMARY KEY,
+        nome TEXT NOT NULL,
+        clinica_id INTEGER,
+        clinica_nome TEXT
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS colaboradores (
+        id INTEGER PRIMARY KEY,
+        username TEXT NOT NULL,
+        nome TEXT,
+        tipo_utilizador TEXT
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS fotos_pendentes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        trabalho_id INTEGER NOT NULL,
+        caminho_local TEXT NOT NULL,
+        tipo TEXT NOT NULL,
+        visibilidade TEXT NOT NULL,
+        criado_em TEXT NOT NULL
+      )
+    ''');
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute('DROP TABLE IF EXISTS trabalhos');
+      await db.execute('DROP TABLE IF EXISTS etapas');
+    }
+    await _onCreate(db, newVersion);
   }
 
   // --- Hash SHA-256 com salt aleatório (Aula 9) ---
@@ -196,16 +274,52 @@ class Basededados {
     String pin, {
     Servidor? servidor,
   }) async {
+    final chave = omd.trim().toUpperCase();
+    final bd = await database;
+    final resultado = await bd.rawQuery(
+      'SELECT password_hash FROM utilizadores WHERE login = ?',
+      [chave],
+    );
+
+    if (resultado.isNotEmpty) {
+      final valido = verificarPassword(
+        pin,
+        resultado.first['password_hash'] as String,
+      );
+      if (valido) {
+        await _definirSessaoAtiva(chave);
+      }
+      return valido;
+    }
+
     final api = servidor ?? Servidor();
-    final dadosLogin = await api.loginOmd(omd, pin);
+    final dadosLogin = await api.loginOmd(chave, pin);
     if (dadosLogin == null) return false;
-    await guardarUtilizador(omd.toUpperCase(), pin, dadosLogin);
+    await guardarUtilizador(chave, pin, dadosLogin);
     return true;
+  }
+
+  Future<void> _limparDadosNegocioLocais() async {
+    final bd = await database;
+    await bd.rawDelete('DELETE FROM trabalhos');
+    await bd.rawDelete('DELETE FROM etapas');
+    await bd.rawDelete('DELETE FROM ficheiros');
+    await bd.rawDelete('DELETE FROM clientes');
+    await bd.rawDelete('DELETE FROM notas');
+    await bd.rawDelete('DELETE FROM notificacoes');
+    await bd.rawDelete('DELETE FROM tipos_trabalho');
+    await bd.rawDelete('DELETE FROM cores');
+    await bd.rawDelete('DELETE FROM medicos');
+    await bd.rawDelete('DELETE FROM colaboradores');
+    await bd.rawDelete('DELETE FROM fotos_pendentes');
   }
 
   Future<void> terminarSessao() async {
     final bd = await database;
-    await bd.rawUpdate('UPDATE utilizadores SET sessao_ativa = 0');
+    await bd.rawUpdate(
+      'UPDATE utilizadores SET sessao_ativa = 0, ultima_sincronizacao = NULL',
+    );
+    await _limparDadosNegocioLocais();
   }
 
   Future<Map<String, dynamic>?> obterUtilizadorAtivo() async {
@@ -235,11 +349,16 @@ class Basededados {
 
     for (final t in (dados['trabalhos'] as List<dynamic>? ?? const [])) {
       final m = t as Map<String, dynamic>;
+      final dentesList = (m['dentes'] as List<dynamic>? ?? const [])
+          .map((x) => '$x')
+          .join(', ');
       await bd.rawInsert(
         '''
         INSERT OR REPLACE INTO trabalhos
-          (id, referencia, descricao, tipo_trabalho, estado, paciente, clinica_nome, percentagem, data_entrega)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          (id, referencia, descricao, tipo_trabalho, estado, paciente, clinica_nome,
+           medico_nome, cor, material, natureza, material_fisico, data_proxima_consulta,
+           data_limite, aceite, motivo_standby, dentes, percentagem, data_entrega)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ''',
         [
           m['idTrabalho'] ?? int.tryParse('${m['id']}') ?? 0,
@@ -249,6 +368,16 @@ class Basededados {
           m['estadoBd'] ?? m['estado'] ?? '',
           m['paciente'] ?? '',
           m['clinicaNome'] ?? '',
+          m['medicoNome'] ?? '',
+          m['cor'] ?? '',
+          m['material'] ?? '',
+          m['natureza'] ?? 'digital',
+          m['materialFisicoEnviado'] ?? '',
+          m['dataProximaConsulta'] ?? '',
+          m['dataLimite'] ?? m['dataEntrega'] ?? '',
+          (m['aceite'] == true) ? 1 : 0,
+          m['motivoStandby'] ?? '',
+          dentesList,
           m['percentagem'] ?? 0,
           m['dataEntrega'] ?? '',
         ],
@@ -267,8 +396,9 @@ class Basededados {
       await bd.rawInsert(
         '''
         INSERT OR REPLACE INTO etapas
-          (id, trabalho_id, nome, ordem, estado, trabalho_descricao, pendente_envio)
-        VALUES (?, ?, ?, ?, ?, ?, 0)
+          (id, trabalho_id, nome, ordem, estado, trabalho_descricao,
+           colaborador_username, data_inicio, data_fim, pendente_envio)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
         ''',
         [
           id,
@@ -277,6 +407,9 @@ class Basededados {
           m['ordem'] ?? 1,
           m['estado'] ?? 'Pendente',
           m['trabalho_descricao'] ?? '',
+          m['colaborador_username'] ?? '',
+          m['data_inicio'] ?? '',
+          m['data_fim'] ?? '',
         ],
       );
     }
@@ -316,6 +449,75 @@ class Basededados {
       );
     }
 
+    for (final n in (dados['notas'] as List<dynamic>? ?? const [])) {
+      final m = n as Map<String, dynamic>;
+      await bd.rawInsert(
+        '''
+        INSERT OR REPLACE INTO notas
+          (id, trabalho_id, autor_username, conteudo, visivel_cliente, data_criacao)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ''',
+        [
+          m['id_nota'] ?? 0,
+          m['id_trabalho'] ?? 0,
+          m['autor_username'] ?? '',
+          m['conteudo'] ?? '',
+          (m['visivel_cliente'] == true) ? 1 : 0,
+          '${m['data_criacao'] ?? ''}',
+        ],
+      );
+    }
+
+    for (final nt in (dados['notificacoes'] as List<dynamic>? ?? const [])) {
+      final m = nt as Map<String, dynamic>;
+      await bd.rawInsert(
+        '''
+        INSERT OR REPLACE INTO notificacoes
+          (id, trabalho_id, mensagem, lida, data_criacao)
+        VALUES (?, ?, ?, ?, ?)
+        ''',
+        [
+          m['id_notificacao'] ?? 0,
+          m['id_trabalho'],
+          m['mensagem'] ?? '',
+          (m['lida'] == true) ? 1 : 0,
+          '${m['data_criacao'] ?? ''}',
+        ],
+      );
+    }
+
+    for (final tp in (dados['tipos_trabalho'] as List<dynamic>? ?? const [])) {
+      final m = tp as Map<String, dynamic>;
+      await bd.rawInsert(
+        'INSERT OR REPLACE INTO tipos_trabalho (id, designacao) VALUES (?, ?)',
+        [m['id_tipo_trabalho'] ?? 0, m['designacao'] ?? ''],
+      );
+    }
+
+    for (final cor in (dados['cores'] as List<dynamic>? ?? const [])) {
+      final m = cor as Map<String, dynamic>;
+      await bd.rawInsert(
+        'INSERT OR REPLACE INTO cores (id, codigo, designacao) VALUES (?, ?, ?)',
+        [m['id_cor'] ?? 0, m['codigo'] ?? '', m['designacao'] ?? ''],
+      );
+    }
+
+    for (final med in (dados['medicos'] as List<dynamic>? ?? const [])) {
+      final m = med as Map<String, dynamic>;
+      await bd.rawInsert(
+        'INSERT OR REPLACE INTO medicos (id, nome, clinica_id, clinica_nome) VALUES (?, ?, ?, ?)',
+        [m['id_medico'] ?? 0, m['nome'] ?? '', m['id_clinica'], m['clinica_nome'] ?? ''],
+      );
+    }
+
+    for (final col in (dados['colaboradores'] as List<dynamic>? ?? const [])) {
+      final m = col as Map<String, dynamic>;
+      await bd.rawInsert(
+        'INSERT OR REPLACE INTO colaboradores (id, username, nome, tipo_utilizador) VALUES (?, ?, ?, ?)',
+        [m['user_id'] ?? 0, m['username'] ?? '', m['nome'] ?? '', m['tipo_utilizador'] ?? 'COLABORADOR'],
+      );
+    }
+
     final agora = dados['servidor_agora'] as String?;
     if (agora != null && agora.isNotEmpty) {
       await bd.rawUpdate(
@@ -329,7 +531,60 @@ class Basededados {
 
   Future<List<Map<String, dynamic>>> obterTrabalhosMap() async {
     final bd = await database;
-    return bd.rawQuery('SELECT * FROM trabalhos ORDER BY id DESC');
+    return bd.rawQuery(
+      '''
+      SELECT * FROM trabalhos
+      ORDER BY CASE WHEN data_limite IS NULL OR data_limite = '' THEN 1 ELSE 0 END,
+               data_limite ASC, id DESC
+      ''',
+    );
+  }
+
+  Future<Map<String, dynamic>?> obterTrabalhoPorId(int id) async {
+    final bd = await database;
+    final rows = await bd.rawQuery('SELECT * FROM trabalhos WHERE id = ? LIMIT 1', [id]);
+    return rows.isNotEmpty ? rows.first : null;
+  }
+
+  Future<List<Map<String, dynamic>>> obterEtapasDoTrabalho(int trabalhoId) async {
+    final bd = await database;
+    return bd.rawQuery(
+      'SELECT * FROM etapas WHERE trabalho_id = ? ORDER BY ordem ASC, id ASC',
+      [trabalhoId],
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> obterNotasDoTrabalho(int trabalhoId) async {
+    final bd = await database;
+    return bd.rawQuery(
+      'SELECT * FROM notas WHERE trabalho_id = ? ORDER BY id DESC',
+      [trabalhoId],
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> obterNotificacoes() async {
+    final bd = await database;
+    return bd.rawQuery('SELECT * FROM notificacoes ORDER BY id DESC');
+  }
+
+  Future<List<Map<String, dynamic>>> obterTiposTrabalho() async {
+    final bd = await database;
+    return bd.rawQuery('SELECT * FROM tipos_trabalho ORDER BY id ASC');
+  }
+
+  Future<List<Map<String, dynamic>>> obterCores() async {
+    final bd = await database;
+    return bd.rawQuery('SELECT * FROM cores ORDER BY id ASC');
+  }
+
+  Future<List<Map<String, dynamic>>> obterMedicos() async {
+    final bd = await database;
+    return bd.rawQuery('SELECT * FROM medicos ORDER BY nome ASC');
+  }
+
+  Future<List<Map<String, dynamic>>> obterColaboradores() async {
+    final bd = await database;
+    return bd.rawQuery('SELECT * FROM colaboradores ORDER BY nome ASC, username ASC');
   }
 
   Future<List<String>> obterTrabalhosFormatados() async {
