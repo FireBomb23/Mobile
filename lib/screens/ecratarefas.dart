@@ -57,6 +57,9 @@ class _EcraTarefasState extends State<EcraTarefas> {
         child: FutureBuilder<List<Map<String, dynamic>>>(
           future: _futureEtapas,
           builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return Center(child: Text('Erro: ${snapshot.error}'));
+            }
             if (snapshot.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
             }
