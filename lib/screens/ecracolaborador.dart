@@ -18,6 +18,7 @@ class EcraColaborador extends StatefulWidget {
 
 class _EcraColaboradorState extends State<EcraColaborador> {
   Timer? _timerSync;
+  bool _aSincronizar = false;
   late Future<List<Map<String, dynamic>>> _futureTrabalhos;
   String _estadoSync = 'A sincronizar...';
 
@@ -39,6 +40,8 @@ class _EcraColaboradorState extends State<EcraColaborador> {
   }
 
   Future<void> _sincronizarAgora() async {
+    if (_aSincronizar) return;
+    _aSincronizar = true;
     try {
       await Basededados().sincronizarComServidor();
       if (!mounted) return;
@@ -52,7 +55,16 @@ class _EcraColaboradorState extends State<EcraColaborador> {
         _estadoSync = 'Modo offline (SQLite local)';
         _futureTrabalhos = Basededados().obterTrabalhosMap();
       });
+    } finally {
+      _aSincronizar = false;
     }
+  }
+
+  bool _prazoProximo(String? dataLimite) {
+    if (dataLimite == null || dataLimite.isEmpty) return false;
+    final dt = DateTime.tryParse(dataLimite);
+    if (dt == null) return false;
+    return dt.difference(DateTime.now()).inDays <= 3;
   }
 
   Future<void> _sair() async {
@@ -171,6 +183,9 @@ class _EcraColaboradorState extends State<EcraColaborador> {
               child: FutureBuilder<List<Map<String, dynamic>>>(
                 future: _futureTrabalhos,
                 builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Center(child: Text('Erro: ${snapshot.error}'));
+                  }
                   if (snapshot.connectionState != ConnectionState.done) {
                     return const Center(child: CircularProgressIndicator());
                   }
@@ -189,10 +204,20 @@ class _EcraColaboradorState extends State<EcraColaborador> {
                     separatorBuilder: (_, _) => const Divider(height: 1),
                     itemBuilder: (context, i) {
                       final t = itens[i];
+                      final limite = (t['data_limite'] as String?) ?? '';
+                      final urgente = _prazoProximo(limite);
                       return ListTile(
+                        leading: Icon(
+                          urgente ? Icons.warning_amber : Icons.precision_manufacturing,
+                          color: urgente ? LcdColors.danger : LcdColors.gold,
+                        ),
                         title: Text('${t['referencia']} — ${t['tipo_trabalho']}'),
-                        subtitle: Text('${t['paciente']} · ${t['clinica_nome']}'),
+                        subtitle: Text(
+                          '${t['paciente']} · ${t['clinica_nome']}'
+                          '${limite.isNotEmpty ? ' · Prazo: $limite' : ''}',
+                        ),
                         trailing: Chip(label: Text('${t['estado']}')),
+                        onTap: () => context.push('/trabalho/${t['id']}'),
                       );
                     },
                   );
