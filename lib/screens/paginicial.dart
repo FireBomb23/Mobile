@@ -48,6 +48,9 @@ class _PaginaInicialState extends State<PaginaInicial> {
       body: FutureBuilder<Map<String, dynamic>?>(
         future: _futureUtilizador,
         builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(child: Text('Erro: ${snapshot.error}'));
+          }
           if (snapshot.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
           }

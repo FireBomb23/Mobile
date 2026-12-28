@@ -4,6 +4,7 @@ import 'screens/ecraadministrador.dart';
 import 'screens/ecracamera.dart';
 import 'screens/ecracliente.dart';
 import 'screens/ecracolaborador.dart';
+import 'screens/ecradetalhetrabalho.dart';
 import 'screens/ecraficheiros.dart';
 import 'screens/ecratarefas.dart';
 import 'screens/legal_screens.dart';
@@ -57,6 +58,24 @@ final GoRouter rotas = GoRouter(
       name: 'cliente',
       path: '/cliente',
       builder: (context, state) => const EcraCliente(),
+    ),
+    GoRoute(
+      name: 'trabalho_detalhe',
+      path: '/trabalho/:id',
+      builder: (context, state) {
+        final id = int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
+        return EcraDetalheTrabalho(trabalhoId: id);
+      },
+    ),
+    GoRoute(
+      name: 'ficheiros_geral',
+      path: '/ficheiros',
+      builder: (context, state) => const EcraFicheiros(),
+    ),
+    GoRoute(
+      name: 'camera_geral',
+      path: '/camera',
+      builder: (context, state) => const EcraCamera(),
     ),
     GoRoute(
       name: 'privacidade',
