@@ -7,6 +7,7 @@ import '../services/basededados.dart';
 import '../services/ficheiro.dart';
 import '../services/servidor.dart';
 import '../theme.dart';
+import '../widgets/stl_viewer.dart';
 
 /// Ecrã de Ficheiros STL (ADM — Aula 11):
 /// Lista ficheiros do SQLite (`FutureBuilder`), descarrega binários (`bodyBytes`)
@@ -41,7 +42,7 @@ class _EcraFicheirosState extends State<EcraFicheiros> {
     });
   }
 
-  Future<void> _descarregar(Map<String, dynamic> dados) async {
+  Future<void> _descarregar(Map<String, dynamic> dados, {bool abrir3d = false}) async {
     setState(() => _aProcessar = true);
     try {
       final ativo = await Basededados().obterUtilizadorAtivo();
@@ -50,9 +51,21 @@ class _EcraFicheirosState extends State<EcraFicheiros> {
         token: ativo?['token'] as String?,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Guardado em: ${local.path}')),
-      );
+      if (abrir3d) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => StlViewerScreen(
+              ficheiro: local,
+              nome: '${dados['nome'] ?? 'modelo.stl'}',
+            ),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Guardado em: ${local.path}')),
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -180,9 +193,21 @@ class _EcraFicheirosState extends State<EcraFicheiros> {
                         leading: const Icon(Icons.view_in_ar, color: LcdColors.gold),
                         title: Text('${f['nome']}'),
                         subtitle: Text('Trabalho #${f['trabalho_id']} · ${f['formato']}'),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.download),
-                          onPressed: _aProcessar ? null : () => _descarregar(f),
+                        onTap: _aProcessar ? null : () => _descarregar(f, abrir3d: true),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'Visualizar 3D',
+                              icon: const Icon(Icons.visibility, color: LcdColors.gold),
+                              onPressed: _aProcessar ? null : () => _descarregar(f, abrir3d: true),
+                            ),
+                            IconButton(
+                              tooltip: 'Descarregar',
+                              icon: const Icon(Icons.download),
+                              onPressed: _aProcessar ? null : () => _descarregar(f),
+                            ),
+                          ],
                         ),
                       );
                     },
