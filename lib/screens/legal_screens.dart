@@ -14,16 +14,28 @@ class LegalScreen extends StatelessWidget {
     final seccoes = isPrivacy
         ? const [
             (
-              'Responsável pelo tratamento',
-              'A LAB Catarina Domingos trata os dados fornecidos apenas para gerir a relação com clínicas parceiras e executar trabalhos protéticos.',
+              '1. Responsável pelo Tratamento',
+              'Lab. Catarina Domingos — Laboratório de Prótese Dentária, Lda., com sede em Viseu, Portugal. Encarregado da Proteção de Dados (EPD): epd@labcatarinadomingos.pt.',
             ),
             (
-              'Dados clínicos e confidencialidade',
-              'Utilize apenas iniciais ou códigos do paciente e partilhe os ficheiros STL e fotografias estritamente necessários à produção.',
+              '2. Enquadramento Legal e Finalidade',
+              'O tratamento cumpre o RGPD (Regulamento (UE) 2016/679), a Lei n.º 58/2019 e o MDR (Regulamento (UE) 2017/745). Os dados destinam-se apenas à gestão e rastreabilidade de trabalhos protéticos, recomendando-se o uso de iniciais ou códigos de paciente. Não são cedidos dados a terceiros sem consentimento ou obrigação legal.',
             ),
             (
-              'Direitos do titular',
-              'Pode solicitar acesso, retificação ou eliminação através de geral@laboratoriocatarinadomingos.pt.',
+              '3. Controlo de Acesso e Segurança',
+              'Separação estrita por perfis (Administrador, Colaborador e Cliente): cada clínica vê apenas os seus trabalhos e nunca notas, fotografias ou ficheiros internos. Credenciais protegidas com hash irreversível e salt aleatório (PBKDF2-SHA256 / SHA-256), autenticação por Token e comunicações HTTPS/TLS.',
+            ),
+            (
+              '4. Prazo de Conservação',
+              'Os dados e ficheiros STL/fotografias são conservados apenas durante o ciclo de produção, controlo de qualidade e prazos legais obrigatórios de rastreabilidade do MDR (Regulamento (UE) 2017/745).',
+            ),
+            (
+              '5. Direitos do Titular',
+              'Pode exercer a todo o tempo os direitos de acesso, retificação, apagamento, limitação, oposição, portabilidade e retirada do consentimento através de epd@labcatarinadomingos.pt.',
+            ),
+            (
+              '6. Autoridade de Controlo',
+              'O titular tem o direito de apresentar reclamação junto da Comissão Nacional de Proteção de Dados (CNPD — www.cnpd.pt).',
             ),
           ]
         : const [
