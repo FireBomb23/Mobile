@@ -14,14 +14,14 @@ void main() {
     expect(bd.verificarPassword('errada', hash), isFalse);
   });
 
-  testWidgets('PaginaLogin alterna entre Email e Cédula OMD', (tester) async {
+  testWidgets('PaginaLogin preenche credenciais de avaliação', (tester) async {
     await tester.pumpWidget(
       MaterialApp(theme: LcdTheme.dark, home: const PaginaLogin()),
     );
     expect(find.text('Email ou Utilizador'), findsOneWidget);
-    await tester.tap(find.text('Cédula OMD'));
+    await tester.tap(find.text('Clínica · clinica@demo.pt'));
     await tester.pumpAndSettle();
-    expect(find.text('PIN'), findsOneWidget);
+    expect(find.text('demo2025'), findsOneWidget);
   });
 
   testWidgets('Odontogram seleciona dentes FDI', (tester) async {

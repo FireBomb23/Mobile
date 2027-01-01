@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 /// Camada de comunicação HTTP com a API REST Django (ADM — Aulas 8, 9 e 10).
@@ -16,16 +15,11 @@ class Servidor {
   final http.Client _client;
 
   static String get _urlPorDefeito {
-    if (kReleaseMode) {
-      return 'https://labcd-api.onrender.com/api';
+    const customUrl = String.fromEnvironment('API_URL');
+    if (customUrl.isNotEmpty) {
+      return customUrl;
     }
-    if (kIsWeb ||
-        defaultTargetPlatform == TargetPlatform.windows ||
-        defaultTargetPlatform == TargetPlatform.macOS ||
-        defaultTargetPlatform == TargetPlatform.linux) {
-      return 'http://127.0.0.1:8000/api';
-    }
-    return 'http://10.0.2.2:8000/api';
+    return 'https://labcd-api.onrender.com/api';
   }
 
   /// Autenticação por email/username + palavra-passe (`POST /api/auth/login/`).

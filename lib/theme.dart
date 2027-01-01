@@ -1,22 +1,22 @@
 import 'package:flutter/material.dart';
 
-/// Paleta e tema visual LabCD (sem dependências externas não dadas em ADM).
+/// Paleta e tema visual LabCD (alinhado com a Web, sem dependências externas).
 class LcdColors {
-  static const Color background = Color(0xFF0E1117);
-  static const Color bgElevated = Color(0xFF161B22);
-  static const Color panel = Color(0xFF161B22);
-  static const Color surface = Color(0xFF161B22);
-  static const Color surfaceAlt = Color(0xFF1F2630);
-  static const Color border = Color(0xFF2D3644);
-  static const Color line = Color(0xFF2D3644);
-  static const Color navyBorder = Color(0xFF2D3644);
-  static const Color gold = Color(0xFFB89647);
-  static const Color goldLight = Color(0xFFD6B972);
+  static const Color background = Color(0xFF11132F);
+  static const Color bgElevated = Color(0xFF171A3A);
+  static const Color panel = Color(0xFF1D2044);
+  static const Color surface = Color(0xFF1D2044);
+  static const Color surfaceAlt = Color(0xFF252954);
+  static const Color border = Color(0xFF333868);
+  static const Color line = Color(0xFF333868);
+  static const Color navyBorder = Color(0xFF4D5388);
+  static const Color gold = Color(0xFFE4C524);
+  static const Color goldLight = Color(0xFFEFD447);
   static const Color cream = Color(0xFFF3F4F6);
-  static const Color ink = Color(0xFF0E1117);
+  static const Color ink = Color(0xFF11132F);
   static const Color textPrimary = Color(0xFFF3F4F6);
-  static const Color textMuted = Color(0xFF9CA3AF);
-  static const Color muted = Color(0xFF9CA3AF);
+  static const Color textMuted = Color(0xFFB3B8D4);
+  static const Color muted = Color(0xFFB3B8D4);
   static const Color success = Color(0xFF22C55E);
   static const Color warning = Color(0xFFF59E0B);
   static const Color danger = Color(0xFFEF4444);

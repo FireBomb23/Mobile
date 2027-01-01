@@ -6,8 +6,8 @@ import '../theme.dart';
 import '../widgets/brand_logo.dart';
 
 /// Ecrã de autenticação (ADM Aulas 6 e 9):
-/// Login offline-first por Email + Palavra-passe (hash SHA-256 + salt em SQLite)
-/// e modo Cédula OMD + PIN para médicos dentistas.
+/// Login offline-first por Email + Palavra-passe (hash SHA-256 + salt em SQLite),
+/// alinhado com os 3 perfis do portal web (Clínica, Direção/Admin, Técnico).
 class PaginaLogin extends StatefulWidget {
   const PaginaLogin({super.key});
 
@@ -18,10 +18,7 @@ class PaginaLogin extends StatefulWidget {
 class _PaginaLoginState extends State<PaginaLogin> {
   final TextEditingController _emailCtrl = TextEditingController();
   final TextEditingController _passCtrl = TextEditingController();
-  final TextEditingController _omdCtrl = TextEditingController();
-  final TextEditingController _pinCtrl = TextEditingController();
 
-  bool _modoOmd = false;
   bool _aCarregar = false;
   String? _erro;
 
@@ -29,9 +26,15 @@ class _PaginaLoginState extends State<PaginaLogin> {
   void dispose() {
     _emailCtrl.dispose();
     _passCtrl.dispose();
-    _omdCtrl.dispose();
-    _pinCtrl.dispose();
     super.dispose();
+  }
+
+  void _preencherDemo(String email, String password) {
+    setState(() {
+      _emailCtrl.text = email;
+      _passCtrl.text = password;
+      _erro = null;
+    });
   }
 
   Future<void> _submeter() async {
@@ -40,18 +43,10 @@ class _PaginaLoginState extends State<PaginaLogin> {
       _erro = null;
     });
     try {
-      final bool ok;
-      if (_modoOmd) {
-        ok = await Basededados().validarUtilizadorOmd(
-          _omdCtrl.text.trim(),
-          _pinCtrl.text.trim(),
-        );
-      } else {
-        ok = await Basededados().validarUtilizador(
-          _emailCtrl.text.trim(),
-          _passCtrl.text,
-        );
-      }
+      final ok = await Basededados().validarUtilizador(
+        _emailCtrl.text.trim(),
+        _passCtrl.text,
+      );
 
       if (!mounted) return;
       if (!ok) {
@@ -83,7 +78,7 @@ class _PaginaLoginState extends State<PaginaLogin> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Iniciar Sessão'),
+        title: const Text('Aceder ao Portal'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.go('/'),
@@ -96,49 +91,20 @@ class _PaginaLoginState extends State<PaginaLogin> {
           children: [
             const Center(child: LabCdBrandLockup(markHeight: 42)),
             const SizedBox(height: 24),
-            SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: false, label: Text('Email'), icon: Icon(Icons.email)),
-                ButtonSegment(value: true, label: Text('Cédula OMD'), icon: Icon(Icons.badge)),
-              ],
-              selected: {_modoOmd},
-              onSelectionChanged: (s) => setState(() {
-                _modoOmd = s.first;
-                _erro = null;
-              }),
+            TextField(
+              controller: _emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(
+                labelText: 'Email ou Utilizador',
+                hintText: 'clinica@demo.pt',
+              ),
             ),
-            const SizedBox(height: 20),
-            if (!_modoOmd) ...[
-              TextField(
-                controller: _emailCtrl,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'Email ou Utilizador',
-                  hintText: 'tecnico@demo.pt',
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _passCtrl,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: 'Palavra-passe'),
-              ),
-            ] else ...[
-              TextField(
-                controller: _omdCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Cédula OMD',
-                  hintText: 'OMD 10482',
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _pinCtrl,
-                obscureText: true,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'PIN'),
-              ),
-            ],
+            const SizedBox(height: 12),
+            TextField(
+              controller: _passCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'Palavra-passe'),
+            ),
             if (_erro != null) ...[
               const SizedBox(height: 12),
               Text(_erro!, style: const TextStyle(color: LcdColors.danger)),
@@ -152,7 +118,43 @@ class _PaginaLoginState extends State<PaginaLogin> {
                       width: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Entrar'),
+                  : const Text('Entrar no Portal'),
+            ),
+            const SizedBox(height: 24),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Credenciais de avaliação',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: LcdColors.gold,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton(
+                      onPressed: () =>
+                          _preencherDemo('clinica@demo.pt', 'demo2025'),
+                      child: const Text('Clínica · clinica@demo.pt'),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      onPressed: () =>
+                          _preencherDemo('admin@demo.pt', 'admin2025'),
+                      child: const Text('Direção / Admin · admin@demo.pt'),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      onPressed: () =>
+                          _preencherDemo('tecnico@demo.pt', 'tecnico2025'),
+                      child: const Text('Bancada Técnica · tecnico@demo.pt'),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
